@@ -1,3 +1,5 @@
+NOTE: to run these files copy them to the project's root directory.
+
 python populate_demo_data.py
 
 python clean_for_live.py
