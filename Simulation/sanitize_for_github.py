@@ -1,10 +1,7 @@
-import csv
 import os
 import sqlite3
 
 DB_PATH = os.environ.get("TM_DB_PATH", "training_matrix.db")
-SEED_CSV_PATH = "seed_data.csv"
-
 
 def sanitize_db():
     if not os.path.exists(DB_PATH):
@@ -44,36 +41,5 @@ def sanitize_db():
     print(f"Renamed {len(subdiv_map)} sub-divisions to 'Subdivision 1'..'Subdivision {len(subdiv_map)}'.")
     return topic_name_map, subdiv_map
 
-
-def sanitize_seed_csv(topic_name_map, subdiv_map):
-    if not os.path.exists(SEED_CSV_PATH):
-        return
-
-    with open(SEED_CSV_PATH, "r", encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        rows = list(reader)
-
-    if not fieldnames:
-        return
-
-    for row in rows:
-        if "name" in row and row["name"] in topic_name_map:
-            row["name"] = topic_name_map[row["name"]]
-        if "sub_division" in row:
-            raw_sd = (row["sub_division"] or "").strip() or "General"
-            if raw_sd in subdiv_map:
-                row["sub_division"] = subdiv_map[raw_sd]
-
-    with open(SEED_CSV_PATH, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
-
-    print(f"Sanitized '{SEED_CSV_PATH}'.")
-
-
 if __name__ == "__main__":
     t_map, s_map = sanitize_db()
-    if t_map or s_map:
-        sanitize_seed_csv(t_map, s_map)
