@@ -1,7 +1,7 @@
 @echo off
-title Training Matrix V20 Server
+title Training Matrix V1.0.0 Server
 echo ===================================================
-echo   Starting Training Matrix V20 Web Application...
+echo   Starting Training Matrix V1.0.0 Web Application...
 echo ===================================================
 if not exist training_matrix.db (
     echo Database not found. Initializing and seeding from seed_data.csv...
