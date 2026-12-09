@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">User Administration</h1>
+        <p class="text-sm text-slate-500">Add new users, edit existing names, assign departments, control Skill Matrix visibility, and reset passwords.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{{ url_for('admin_topics') }}" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">
+            Manage Training Topics →
+        </a>
+        <a href="{{ url_for('admin_seed_io') }}" class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">
+            Seed CSV Import / Export
+        </a>
+    </div>
+</div>
+
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-8">
+    <h2 class="font-bold text-slate-800 mb-3">Add New User (Auto ID: <span class="text-indigo-600">{{ next_user_code }}</span>)</h2>
+    <form action="{{ url_for('admin_user_action') }}" method="POST" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+        <input type="hidden" name="action" value="add_user">
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">User ID (Auto)</label>
+            <input type="text" name="user_code" value="{{ next_user_code }}" readonly class="w-full border rounded px-3 py-2 text-sm bg-slate-100 font-mono font-bold text-slate-700">
+        </div>
+        <div class="md:col-span-2">
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Full Name *</label>
+            <input type="text" name="name" placeholder="Enter Full Name" required class="w-full border rounded px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Department</label>
+            <select name="department" class="w-full border rounded px-3 py-2 text-sm">
+                {% for d in user_departments %}
+                <option value="{{ d }}">{{ d }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Access Role</label>
+            <select name="role" id="newRoleSelect" onchange="syncMatrixCheckbox()" class="w-full border rounded px-3 py-2 text-sm">
+                <option value="Technician">Technician</option>
+                <option value="Supervisor">Supervisor</option>
+                <option value="Admin">Admin (Tech Mgr)</option>
+                <option value="Viewer">Viewer (HR / Ops / CEO)</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Initial Password</label>
+            <input type="text" name="password" value="1234" class="w-full border rounded px-3 py-2 text-sm">
+        </div>
+        <div class="md:col-span-4">
+            <label class="flex items-center gap-2 text-xs font-medium text-slate-700 bg-slate-50 px-3 py-2 rounded border">
+                <input type="checkbox" name="in_matrix" id="newInMatrix" value="1" checked class="rounded">
+                <span>Include in Skill Matrix Table (Uncheck for HR, CEO, Ops Mgr)</span>
+            </label>
+        </div>
+        <div class="md:col-span-2">
+            <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded text-sm font-semibold hover:bg-indigo-500">Create User</button>
+        </div>
+    </form>
+</div>
+
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-8">
+    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <h2 class="font-bold text-slate-800">User List & Lifecycle Management ({{ users|length }} Users)</h2>
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="userStatusFilter" onchange="filterUsersTable()" class="border rounded-lg px-3 py-1.5 text-xs bg-slate-50 font-medium">
+                <option value="ALL">All Statuses</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+            </select>
+            <input type="text" id="userSearchInput" onkeyup="filterUsersTable()" placeholder="Search user ID, name, or department..." class="border rounded-lg px-3 py-1.5 text-xs w-64 bg-slate-50">
+        </div>
+    </div>
+    <div class="overflow-x-auto max-h-[620px]">
+        <table id="usersAdminTable" class="w-full text-left text-xs border-collapse">
+            <thead class="sticky top-0 bg-slate-100 z-10 border-b">
+                <tr>
+                    <th class="p-2.5">User ID</th>
+                    <th class="p-2.5">Full Name (Editable)</th>
+                    <th class="p-2.5">Department</th>
+                    <th class="p-2.5">Role</th>
+                    <th class="p-2.5 text-center">In Skill Matrix?</th>
+                    <th class="p-2.5">Lifecycle Status</th>
+                    <th class="p-2.5">Admin Password Reset</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                {% for u in users %}
+                <tr class="hover:bg-slate-50 user-admin-row" data-status="{{ u.status }}">
+                    <td class="p-2.5 font-bold font-mono">
+                        <div class="flex items-center gap-1">
+                            <span>{{ u.user_code }}</span>
+                            <a href="{{ url_for('technician_profile', user_id=u.id) }}" class="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 hover:bg-indigo-100 font-sans" title="View Progress Profile">Profile</a>
+                        </div>
+                    </td>
+                    <td class="p-2.5">
+                        <form action="{{ url_for('admin_user_action') }}" method="POST" class="flex items-center gap-1">
+                            <input type="hidden" name="action" value="edit_user">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <input type="text" name="name" value="{{ u.name }}" required class="border rounded px-2 py-1 text-xs font-medium w-44 bg-white focus:border-indigo-500">
+                            <button type="submit" class="bg-indigo-600 text-white px-2 py-1 rounded text-[11px] hover:bg-indigo-500">Save</button>
+                        </form>
+                    </td>
+                    <td class="p-2.5">
+                        <form action="{{ url_for('admin_user_action') }}" method="POST" class="flex gap-1">
+                            <input type="hidden" name="action" value="change_department">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <select name="department" onchange="this.form.submit()" class="border rounded px-2 py-1 text-xs bg-white font-medium">
+                                {% for d in user_departments %}
+                                <option value="{{ d }}" {% if u.department == d %}selected{% endif %}>{{ d }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td class="p-2.5">
+                        <form action="{{ url_for('admin_user_action') }}" method="POST" class="flex gap-1">
+                            <input type="hidden" name="action" value="change_role">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <select name="role" onchange="this.form.submit()" class="border rounded px-2 py-1 text-xs bg-white">
+                                {% for r in ['Technician', 'Supervisor', 'Admin', 'Viewer'] %}
+                                <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td class="p-2.5 text-center">
+                        <form action="{{ url_for('admin_user_action') }}" method="POST" class="inline">
+                            <input type="hidden" name="action" value="toggle_in_matrix">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <button type="submit" class="px-2.5 py-1 rounded font-semibold text-xs border
+                                {% if u.in_matrix %}bg-emerald-50 text-emerald-700 border-emerald-200{% else %}bg-slate-100 text-slate-500 border-slate-300{% endif %}">
+                                {{ 'Yes (Tracked)' if u.in_matrix else 'No (Observer Only)' }}
+                            </button>
+                        </form>
+                    </td>
+                    <td class="p-2.5">
+                        <form action="{{ url_for('admin_user_action') }}" method="POST" class="flex gap-1">
+                            <input type="hidden" name="action" value="change_status">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <select name="status" data-username="{{ u.name }}" onchange="if(this.value!='Permanent Delete' || confirm('Confirm Permanent Delete for ' + this.dataset.username + '?')) this.form.submit();" class="border rounded px-2 py-1 text-xs bg-white">
+                                <option value="Active" {% if u.status == 'Active' %}selected{% endif %}>Active</option>
+                                <option value="Inactive" {% if u.status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                                <option value="Permanent Delete" class="text-rose-600 font-bold">Permanent Delete</option>
+                            </select>
+                        </form>
+                    </td>
+                    <td class="p-2.5">
+                        <form action="{{ url_for('admin_user_action') }}" method="POST" class="flex gap-1">
+                            <input type="hidden" name="action" value="reset_password">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <input type="text" name="new_password" value="1234" class="border rounded px-2 py-1 text-xs w-20">
+                            <button type="submit" class="bg-rose-600 text-white px-2.5 py-1 rounded text-xs hover:bg-rose-500">Reset PW</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function syncMatrixCheckbox() {
+    const role = document.getElementById('newRoleSelect').value;
+    document.getElementById('newInMatrix').checked = (role !== 'Viewer');
+}
+function filterUsersTable() {
+    const q = document.getElementById('userSearchInput').value.toLowerCase().trim();
+    const statusVal = document.getElementById('userStatusFilter').value;
+    const rows = document.querySelectorAll('#usersAdminTable tbody tr.user-admin-row');
+    rows.forEach(r => {
+        const textMatch = !q || r.innerText.toLowerCase().includes(q);
+        const statusMatch = statusVal === 'ALL' || r.dataset.status === statusVal;
+        r.style.display = (textMatch && statusMatch) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

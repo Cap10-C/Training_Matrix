@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">Technician Progress Profile: {{ profile_user.name }}</h1>
+        <p class="text-sm text-slate-500">User ID: <span class="font-mono font-bold text-indigo-600">{{ profile_user.user_code }}</span> • Department: {{ profile_user.department }} • Role: {{ profile_user.role }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{{ url_for('matrix') }}" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">
+            ← Back to Skill Matrix
+        </a>
+        <a href="{{ url_for('analytics') }}" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">
+            ← Back to Analytics
+        </a>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+    <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-2">Personal Competency & Readiness Trend</h2>
+        {% if snapshots %}
+        <div class="h-64"><canvas id="techTrendChart"></canvas></div>
+        {% else %}
+        <p class="text-xs text-slate-500 py-12 text-center">No historical snapshots recorded for this technician yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+            <h2 class="font-bold text-slate-800 mb-3">Profile Summary</h2>
+            <div class="space-y-3 text-xs">
+                <div class="flex justify-between p-2.5 rounded bg-slate-50 border">
+                    <span class="text-slate-500">Tracked in Skill Matrix</span>
+                    <span class="font-bold {% if profile_user.in_matrix %}text-emerald-600{% else %}text-slate-600{% endif %}">
+                        {{ 'Yes (Active)' if profile_user.in_matrix else 'No (Observer)' }}
+                    </span>
+                </div>
+                <div class="flex justify-between p-2.5 rounded bg-slate-50 border">
+                    <span class="text-slate-500">Active Skill Gaps</span>
+                    <span class="font-bold text-rose-600">{{ active_gaps|length }} Topics</span>
+                </div>
+                <div class="flex justify-between p-2.5 rounded bg-slate-50 border">
+                    <span class="text-slate-500">Total Tracked Topics</span>
+                    <span class="font-bold text-slate-800">{{ skill_items|length }} Topics</span>
+                </div>
+            </div>
+        </div>
+        <div class="mt-4 pt-3 border-t text-[11px] text-slate-400">
+            Account created: {{ profile_user.created_at[:10] if profile_user.created_at else 'N/A' }}
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">Active Skill Gaps (Below Target)</h2>
+        {% if active_gaps %}
+        <div class="space-y-2 max-h-[350px] overflow-y-auto">
+            {% for g in active_gaps %}
+            <div class="p-3 rounded-lg bg-rose-50/50 border border-rose-200 text-xs flex justify-between items-center">
+                <div>
+                    <div class="font-bold text-slate-900">{{ g.name }} <span class="font-mono text-xs text-slate-500">({{ g.topic_code }})</span></div>
+                    <div class="text-[10px] text-slate-500">{{ g.sub_division }} • {{ g.tab_group }}</div>
+                </div>
+                <div class="text-right">
+                    <span class="inline-block px-2 py-1 rounded bg-white border font-bold text-rose-700">Score {{ g.score }} / Target {{ g.target }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-xs text-emerald-600 font-medium py-6 text-center bg-emerald-50 rounded-lg border border-emerald-200">
+            🎉 All skills meet or exceed target levels!
+        </p>
+        {% endif %}
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">Recent Training & Skill Updates</h2>
+        {% if recent_audits %}
+        <div class="space-y-2 max-h-[350px] overflow-y-auto">
+            {% for a in recent_audits %}
+            <div class="p-2.5 rounded-lg bg-slate-50 border text-xs">
+                <div class="flex justify-between font-bold text-slate-900">
+                    <span>{{ a.topic_name }}</span>
+                    <span class="font-mono text-indigo-600">{{ a.old_value }} → {{ a.new_value }}</span>
+                </div>
+                <div class="text-[10px] text-slate-500 mt-0.5">
+                    Reason: {{ a.reason }}{% if a.note %} • "{{ a.note }}"{% endif %}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-1 flex justify-between">
+                    <span>Updated by: {{ a.changed_by_name }}</span>
+                    <span>{{ a.timestamp[:16] }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-xs text-slate-400 py-6 text-center">No update history recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+    <h2 class="font-bold text-slate-800">Complete Skill Breakdown ({{ skill_items|length }} Topics)</h2>
+    <div class="flex flex-wrap items-center gap-2">
+        <select id="skillFilterSelect" onchange="filterSkillTable()" class="border rounded-lg px-3 py-1.5 text-xs bg-slate-50 font-medium">
+            <option value="ALL">All Topics</option>
+            <option value="GAPS">Gaps Only (Below Target)</option>
+            <option value="MET">Met (Target Reached)</option>
+        </select>
+        <input type="text" id="skillSearchInput" onkeyup="filterSkillTable()" placeholder="Search topic name, code, or sub-division..." class="border rounded-lg px-3 py-1.5 text-xs w-64 bg-slate-50">
+    </div>
+</div>
+    <div class="overflow-x-auto max-h-[450px]">
+        <table class="w-full text-left text-xs border-collapse">
+            <thead class="sticky top-0 bg-slate-100 z-10 border-b">
+                <tr>
+                    <th class="p-2.5">Topic ID</th>
+                    <th class="p-2.5">Topic Name</th>
+                    <th class="p-2.5">Sub-Division & Category</th>
+                    <th class="p-2.5 text-center">Actual Score</th>
+                    <th class="p-2.5 text-center">Target</th>
+                    <th class="p-2.5 text-center">Gap</th>
+                    <th class="p-2.5">Last Updated</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                {% for item in skill_items %}
+                <tr class="hover:bg-slate-50 skill-row" data-search="{{ item.topic_code|lower }} {{ item.name|lower }} {{ item.sub_division|lower }} {{ item.tab_group|lower }}" data-gap="{{ '1' if item.gap > 0 else '0' }}">
+                    <td class="p-2.5 font-mono font-bold text-slate-700">{{ item.topic_code }}</td>
+                    <td class="p-2.5 font-semibold text-slate-900">{{ item.name }}</td>
+                    <td class="p-2.5 text-slate-600">{{ item.sub_division }} <span class="text-[10px] text-slate-400">({{ item.tab_group }})</span></td>
+                    <td class="p-2.5 text-center font-bold">
+                        <span class="px-2 py-0.5 rounded border {{ scale[item.score].color }}">{{ item.score }} - {{ scale[item.score].label }}</span>
+                    </td>
+                    <td class="p-2.5 text-center font-semibold text-slate-700">Level {{ item.target }}</td>
+                    <td class="p-2.5 text-center font-bold {% if item.gap > 0 %}text-rose-600{% else %}text-emerald-600{% endif %}">
+                        {{ item.gap if item.gap > 0 else 'Met ✓' }}
+                    </td>
+                    <td class="p-2.5 text-[11px] text-slate-500">{{ item.last_updated }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if snapshots %}
+<script>
+const techSnapData = {{ snapshots | tojson }};
+new Chart(document.getElementById('techTrendChart'), {
+    type: 'line',
+    data: {
+        labels: techSnapData.map(s => s.snapshot_label),
+        datasets: [
+            {
+                label: 'Personal Readiness %',
+                data: techSnapData.map(s => s.readiness_pct),
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                yAxisID: 'y1',
+                tension: 0.3,
+                fill: true
+            },
+            {
+                label: 'Average Score (0-4)',
+                data: techSnapData.map(s => s.avg_score),
+                borderColor: '#10b981',
+                yAxisID: 'y',
+                tension: 0.3
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { min: 0, max: 4, position: 'left', title: { display: true, text: 'Avg Score' } },
+            y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Readiness %' } }
+        }
+    }
+});
+</script>
+{% endif %}
+
+<script>
+function filterSkillTable() {
+    const q = document.getElementById('skillSearchInput').value.toLowerCase().trim();
+    const filterType = document.getElementById('skillFilterSelect').value;
+    const rows = document.querySelectorAll('.skill-row');
+    rows.forEach(r => {
+        const textMatch = !q || r.dataset.search.includes(q);
+        const isGap = r.dataset.gap === '1';
+        let filterMatch = true;
+        if (filterType === 'GAPS') filterMatch = isGap;
+        else if (filterType === 'MET') filterMatch = !isGap;
+        r.style.display = (textMatch && filterMatch) ? '' : 'none';
+    });
+}
+</script>
+
+{% endblock %}

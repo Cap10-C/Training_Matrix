@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-900">Skill Update Audit Trail</h1>
+    <p class="text-sm text-slate-500">Complete immutable history of score changes, update reasons, notes, and timestamps.</p>
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+    <table class="w-full text-left text-xs border-collapse">
+        <thead>
+            <tr class="bg-slate-100 border-b">
+                <th class="p-3">Timestamp</th>
+                <th class="p-3">Technician</th>
+                <th class="p-3">Topic</th>
+                <th class="p-3 text-center">Score Change</th>
+                <th class="p-3">Update Reason</th>
+                <th class="p-3">Note</th>
+                <th class="p-3">Updated By</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y">
+            {% for l in logs %}
+            <tr class="hover:bg-slate-50">
+                <td class="p-3 whitespace-nowrap text-slate-500">{{ l.timestamp }}</td>
+                <td class="p-3 font-semibold">{{ l.emp_name }} ({{ l.user_code }})</td>
+                <td class="p-3">{{ l.topic_code }} - {{ l.topic_name }}</td>
+                <td class="p-3 text-center font-bold">
+                    <span class="px-2 py-0.5 rounded bg-slate-100">{{ l.old_value }}</span>
+                    →
+                    <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">{{ l.new_value }}</span>
+                </td>
+                <td class="p-3 font-medium text-slate-800">{{ l.reason }}</td>
+                <td class="p-3 text-slate-600">{{ l.note or '—' }}</td>
+                <td class="p-3 text-slate-500">{{ l.changed_by_name }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="p-6 text-center text-slate-400">No audit entries found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

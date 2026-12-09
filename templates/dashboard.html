@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-6 flex flex-wrap justify-between items-center gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">
+            {% if session.get('role') == 'Technician' %}My Competency Dashboard{% else %}Workforce Readiness Dashboard{% endif %}
+        </h1>
+        <p class="text-sm text-slate-500">
+            {% if session.get('role') == 'Technician' %}Your personal competency progress, priority gaps, and recent updates{% else %}Real-time competency metrics across all active matrix technicians & managers{% endif %}
+        </p>
+    </div>
+    <div class="text-xs bg-white border border-slate-200 px-3 py-2 rounded-lg shadow-sm">
+        <span class="text-slate-400">Last Snapshot:</span>
+        <span class="font-bold text-slate-700">{{ last_snap.snapshot_label + ' (' + last_snap.snapshot_date + ')' if last_snap else 'None recorded yet' }}</span>
+    </div>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="text-xs uppercase font-bold text-slate-400">{% if session.get('role') == 'Technician' %}Profile Scope{% else %}Matrix Users{% endif %}</div>
+        <div class="text-2xl font-extrabold text-slate-900 mt-1">{{ active_users_count }}</div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="text-xs uppercase font-bold text-slate-400">Assigned Topics</div>
+        <div class="text-2xl font-extrabold text-slate-900 mt-1">{{ active_topics_count }}</div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="text-xs uppercase font-bold text-slate-400">Average Score</div>
+        <div class="text-2xl font-extrabold text-indigo-600 mt-1">{{ avg_score }} <span class="text-xs font-normal text-slate-400">/ 4.0</span></div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="text-xs uppercase font-bold text-slate-400">Average Gap</div>
+        <div class="text-2xl font-extrabold text-amber-600 mt-1">{{ avg_gap }}</div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div class="text-xs uppercase font-bold text-slate-400">Topics Below Target</div>
+        <div class="text-2xl font-extrabold text-rose-600 mt-1">{{ topics_below_count }}</div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="font-bold text-slate-800">Top Training Priority Areas (Largest Gaps)</h2>
+            <a href="{{ url_for('analytics') }}" class="text-xs text-indigo-600 font-semibold hover:underline">Full Gap Report →</a>
+        </div>
+        {% if priority_areas %}
+        <div class="space-y-3">
+            {% for p in priority_areas %}
+            <div class="flex justify-between items-center p-3 rounded-lg bg-slate-50 border border-slate-100">
+                <div>
+                    <div class="font-semibold text-sm text-slate-900">{{ p.name }}</div>
+                    <div class="text-xs text-slate-500">{{ p.tab }}{% if session.get('role') != 'Technician' %} • {{ p.below_count }} below target{% endif %}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">Gap Pts: {{ p.gap_sum }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-500">No training gaps detected.</p>
+        {% endif %}
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="font-bold text-slate-800">Recent Skill Updates (Audit Feed)</h2>
+            <a href="{{ url_for('audit_log') }}" class="text-xs text-indigo-600 font-semibold hover:underline">View All Logs →</a>
+        </div>
+        {% if recent_audit %}
+        <div class="space-y-2.5">
+            {% for a in recent_audit %}
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100 text-xs">
+                <div class="flex justify-between font-semibold text-slate-800">
+                    <span>{{ a.emp_name }} ({{ a.user_code }}) — {{ a.topic_name }}</span>
+                    <span class="text-indigo-600">{{ a.old_value }} → {{ a.new_value }}</span>
+                </div>
+                <div class="text-slate-500 mt-1">
+                    Reason: <span class="font-medium text-slate-700">{{ a.reason }}</span>
+                    {% if a.note %} • Note: "{{ a.note }}"{% endif %}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">By {{ a.changed_by_name }} on {{ a.timestamp }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-500">No skill updates recorded yet. Go to Skill Matrix to begin.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

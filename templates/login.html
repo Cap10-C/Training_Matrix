@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Training Matrix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+        <div class="text-center mb-6">
+            <h1 class="text-2xl font-extrabold text-slate-900">Training Matrix</h1>
+            <p class="text-sm text-slate-500 mt-1">Single Source of Truth for Technician Competency</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for cat, msg in messages %}
+            <div class="mb-4 p-3 rounded-lg text-sm bg-rose-50 text-rose-700 border border-rose-200">{{ msg }}</div>
+            {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <form method="POST" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Select User or Enter User ID</label>
+                <input list="user_codes" name="user_code" placeholder="e.g. U01" required autofocus
+                       class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <datalist id="user_codes">
+                    {% for u in users_list %}
+                    <option value="{{ u.user_code }}">{{ u.user_code }} - {{ u.name }} ({{ u.role }})</option>
+                    {% endfor %}
+                </datalist>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Password</label>
+                <input type="password" name="password" placeholder="Enter password" required
+                       class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg transition">
+                Sign In
+            </button>
+        </form>
+        <p class="text-xs text-center text-slate-400 mt-6">Default initial password for seeded accounts: <span class="font-mono font-semibold text-slate-600">1234</span></p>
+    </div>
+</body>
+</html>

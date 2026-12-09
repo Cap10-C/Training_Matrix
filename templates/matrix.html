@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-4">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">Skill & Competency Matrix</h1>
+        <p class="text-xs text-slate-500">
+            Sub-divisions start <strong>collapsed</strong> showing each user's average score. Click any sub-division row to expand and view or edit actual scores.
+        </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="toggleAllGroups(true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold">
+            Expand All
+        </button>
+        <button type="button" onclick="toggleAllGroups(false)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold">
+            Collapse All
+        </button>
+
+        {% if session.get('role') != 'Technician' %}
+        <form method="GET" class="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="tab" value="{{ current_tab }}">
+
+            <select name="user_filter" onchange="this.form.submit()" class="border rounded-lg px-3 py-1.5 text-xs bg-white font-medium">
+                <option value="ALL" {% if user_filter == 'ALL' %}selected{% endif %}>Filter by User: All Users ({{ all_matrix_users|length }})</option>
+                {% for u in all_matrix_users %}
+                <option value="{{ u.id }}" {% if user_filter == (u.id|string) %}selected{% endif %}>{{ u.user_code }} - {{ u.name }} ({{ u.department }})</option>
+                {% endfor %}
+            </select>
+
+            {% if current_tab != 'Common' and user_filter == 'ALL' %}
+            <select name="dept" onchange="this.form.submit()" class="border rounded-lg px-3 py-1.5 text-xs bg-white">
+                <option value="ALL" {% if dept_filter == 'ALL' %}selected{% endif %}>All Departments</option>
+                {% for d in departments %}
+                <option value="{{ d }}" {% if dept_filter == d %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+
+            {% if user_filter != 'ALL' or dept_filter != 'ALL' %}
+            <a href="{{ url_for('matrix', tab=current_tab) }}" class="text-xs text-indigo-600 hover:underline px-1">Reset</a>
+            {% endif %}
+        </form>
+        {% endif %}
+
+        <a href="{{ url_for('matrix_export_csv', tab=current_tab) }}" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">
+            Export CSV
+        </a>
+    </div>
+</div>
+
+<div class="flex flex-wrap gap-1 border-b border-slate-200 mb-4">
+    {% for t in tabs %}
+    <a href="{{ url_for('matrix', tab=t, dept=dept_filter, user_filter=user_filter) }}"
+       class="px-4 py-2.5 text-sm font-semibold rounded-t-lg border-t border-x transition
+       {% if current_tab == t %}bg-white text-indigo-600 border-slate-200 -mb-px{% else %}bg-slate-100 text-slate-600 border-transparent hover:bg-slate-200{% endif %}">
+        {{ t }}
+    </a>
+    {% endfor %}
+</div>
+
+<div class="flex flex-wrap gap-2 mb-4 text-xs">
+    {% for k, v in scale.items() %}
+    <span class="px-2.5 py-1 rounded border font-medium {{ v.color }}">{{ k }}: {{ v.label }} ({{ v.desc }})</span>
+    {% endfor %}
+    <span class="px-2.5 py-1 rounded border-2 border-rose-500 bg-white text-rose-700 font-semibold">Red Ring = Below Target</span>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto max-h-[72vh]">
+    <table class="w-full text-left border-collapse text-xs">
+        <thead class="sticky top-0 bg-slate-100 z-20 shadow-sm">
+            <tr>
+                <th class="p-3 sticky left-0 bg-slate-100 z-30 min-w-[280px] border-b border-r">Sub-Division / Topic</th>
+                {% for u in users %}
+                <th class="p-2 text-center min-w-[115px] border-b border-l {% if u.id == session.get('user_id') %}bg-indigo-50{% endif %}">
+                    <div class="font-bold text-slate-900">
+                        <a href="{{ url_for('technician_profile', user_id=u.id) }}" class="text-indigo-600 hover:underline" title="View Technician Profile">
+                            {{ u.name }}
+                        </a>
+                    </div>
+                    <div class="text-[10px] text-slate-500">{{ u.user_code }} • {{ u.department }}</div>
+                </th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+            {% for grp in subdivision_groups %}
+            <tr onclick="toggleGroup('{{ grp.group_id }}')"
+                class="bg-slate-100/90 hover:bg-indigo-50/70 cursor-pointer select-none transition border-t-2 border-slate-300">
+                <td class="p-3 sticky left-0 bg-slate-100 hover:bg-indigo-50 z-10 border-r">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span id="icon_{{ grp.group_id }}" class="inline-block w-4 text-center font-bold text-indigo-600">▶</span>
+                            <div>
+                                <div class="font-extrabold text-slate-900 text-xs uppercase tracking-wide">{{ grp.name }}</div>
+                                <div class="text-[10px] text-slate-500">{{ grp.topics|length }} topics • Click to view actual scores</div>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-600">Avg</span>
+                    </div>
+                </td>
+                {% for u in users %}
+                {% set uavg = grp.user_avgs[u.id] %}
+                <td class="p-2 text-center border-l">
+                    <span class="inline-block px-2.5 py-1 rounded font-bold text-xs border
+                        {% if uavg.is_gap %}bg-amber-50 text-amber-800 border-amber-300{% else %}bg-emerald-50 text-emerald-800 border-emerald-300{% endif %}"
+                        title="Sub-division Average Score: {{ uavg.avg_score }} | Average Target: {{ uavg.avg_target }}">
+                        Avg {{ uavg.avg_score }} <span class="text-[10px] font-normal opacity-75">/{{ uavg.avg_target }}</span>
+                    </span>
+                </td>
+                {% endfor %}
+            </tr>
+
+            {% for topic in grp.topics %}
+            <tr class="topic-row-{{ grp.group_id }} hidden hover:bg-slate-50 bg-white">
+                <td class="p-2.5 pl-8 sticky left-0 bg-white z-10 border-r">
+                    <div class="font-semibold text-slate-900">{{ topic.name }}</div>
+                    <div class="text-[10px] text-slate-400">{{ topic.topic_code }} • {{ grp.name }}</div>
+                </td>
+                {% for u in users %}
+                {% set sc = scores.get((u.id, topic.id), 0) %}
+                {% set tg = targets.get((u.id, topic.id), 3) %}
+                {% set is_gap = sc < tg %}
+                {% set can_edit = (session.get('role') in ['Admin', 'Supervisor']) or (session.get('role') == 'Technician' and u.id == session.get('user_id')) %}
+                <td class="p-1.5 text-center border-l {% if u.id == session.get('user_id') %}bg-indigo-50/30{% endif %}">
+                    <button
+                        {% if can_edit %}
+                        data-user-id="{{ u.id }}"
+                        data-user-name="{{ u.name }}"
+                        data-topic-id="{{ topic.id }}"
+                        data-topic-name="{{ topic.name }}"
+                        data-score="{{ sc }}"
+                        data-target="{{ tg }}"
+                        onclick="openSkillModalFromBtn(this)"
+                        {% else %}
+                        disabled
+                        {% endif %}
+                        class="w-16 py-1 rounded font-bold border transition {{ scale[sc].color }}
+                        {% if is_gap %}ring-2 ring-rose-500{% endif %}
+                        {% if can_edit %}hover:scale-105 cursor-pointer{% else %}cursor-default{% endif %}"
+                        title="Actual Score: {{ sc }} | Target: {{ tg }}">
+                        {{ sc }} <span class="text-[10px] font-normal opacity-75">/{{ tg }}</span>
+                    </button>
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr><td colspan="{{ users|length + 1 }}" class="p-6 text-center text-slate-400">No active topics in this category.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div id="skillModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
+        <h3 class="text-lg font-bold text-slate-900">Update Competency Score</h3>
+        <p id="modalSubtitle" class="text-xs text-slate-500 mt-0.5 mb-4"></p>
+
+        <div class="space-y-4">
+            <input type="hidden" id="mUserId">
+            <input type="hidden" id="mTopicId">
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">New Competency Level</label>
+                <select id="mScore" class="w-full border rounded-lg px-3 py-2 text-sm font-medium">
+                    {% for k, v in scale.items() %}
+                    <option value="{{ k }}">{{ k }} - {{ v.label }} ({{ v.desc }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Update Reason (Required) *</label>
+                <select id="mReason" required class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <option value="">-- Select Standard Update Reason --</option>
+                    {% for r in reasons %}
+                    <option value="{{ r }}">{{ r }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Optional Note (Max 200 chars)</label>
+                <textarea id="mNote" maxlength="200" rows="2" placeholder="Add context..." class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+            </div>
+
+            <div id="modalError" class="hidden text-xs text-rose-600 font-semibold"></div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeSkillModal()" class="px-4 py-2 text-sm rounded-lg border">Cancel</button>
+                <button type="button" onclick="submitSkillUpdate()" class="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500">Save & Log Audit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const GROUP_IDS = [{% for grp in subdivision_groups %}'{{ grp.group_id }}',{% endfor %}];
+function toggleGroup(groupId, forceState = null) {
+    const rows = document.querySelectorAll('.topic-row-' + groupId);
+    const icon = document.getElementById('icon_' + groupId);
+    if (!rows.length) return;
+    const currentlyHidden = rows[0].classList.contains('hidden');
+    const shouldExpand = forceState !== null ? forceState : currentlyHidden;
+    rows.forEach(r => r.classList.toggle('hidden', !shouldExpand));
+    if (icon) icon.innerText = shouldExpand ? '▼' : '▶';
+}
+function toggleAllGroups(expand) { GROUP_IDS.forEach(gid => toggleGroup(gid, expand)); }
+function openSkillModalFromBtn(btn) {
+    const d = btn.dataset;
+    openSkillModal(d.userId, d.userName, d.topicId, d.topicName, d.score, d.target);
+}
+function openSkillModal(userId, userName, topicId, topicName, currentScore, targetScore) {
+    document.getElementById('mUserId').value = userId;
+    document.getElementById('mTopicId').value = topicId;
+    document.getElementById('mScore').value = currentScore;
+    document.getElementById('mReason').value = "";
+    document.getElementById('mNote').value = "";
+    document.getElementById('modalError').classList.add('hidden');
+    document.getElementById('modalSubtitle').innerText = `${userName} • ${topicName} (Effective Target: Level ${targetScore})`;
+    document.getElementById('skillModal').classList.remove('hidden');
+}
+function closeSkillModal() { document.getElementById('skillModal').classList.add('hidden'); }
+function submitSkillUpdate() {
+    const payload = {
+        user_id: document.getElementById('mUserId').value,
+        topic_id: document.getElementById('mTopicId').value,
+        new_score: document.getElementById('mScore').value,
+        reason: document.getElementById('mReason').value,
+        note: document.getElementById('mNote').value
+    };
+    fetch('/api/update_skill', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.ok) {
+            // Save currently expanded groups and current scroll position to localStorage before reloading
+            const expandedGroups = [];
+            GROUP_IDS.forEach(gid => {
+                const rows = document.querySelectorAll('.topic-row-' + gid);
+                if (rows.length && !rows[0].classList.contains('hidden')) {
+                    expandedGroups.push(gid);
+                }
+            });
+            localStorage.setItem('matrix_expanded_groups', JSON.stringify(expandedGroups));
+            
+            // Save scroll position of the matrix container or window
+            const container = document.querySelector('.overflow-x-auto');
+            if (container) {
+                localStorage.setItem('matrix_scroll_top', container.scrollTop);
+                localStorage.setItem('matrix_scroll_left', container.scrollLeft);
+            }
+            localStorage.setItem('matrix_window_scrollY', window.scrollY);
+
+            location.reload();
+        } else {
+            const err = document.getElementById('modalError');
+            err.innerText = res.error || "Update failed.";
+            err.classList.remove('hidden');
+        }
+    });
+}
+
+// Auto-restore expanded groups and scroll position on page load
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        const saved = JSON.parse(localStorage.getItem('matrix_expanded_groups') || '[]');
+        if (saved && saved.length > 0) {
+            saved.forEach(gid => toggleGroup(gid, true));
+        }
+        
+        // Restore scroll position
+        const scrollTop = localStorage.getItem('matrix_scroll_top');
+        const scrollLeft = localStorage.getItem('matrix_scroll_left');
+        const container = document.querySelector('.overflow-x-auto');
+        if (container && scrollTop !== null) {
+            container.scrollTop = parseInt(scrollTop, 10);
+            if (scrollLeft !== null) container.scrollLeft = parseInt(scrollLeft, 10);
+        }
+        
+        const winScrollY = localStorage.getItem('matrix_window_scrollY');
+        if (winScrollY !== null) {
+            window.scrollTo(window.scrollX, parseInt(winScrollY, 10));
+        }
+        
+        // Clear stored scroll after restoring so regular navigation starts fresh
+        localStorage.removeItem('matrix_scroll_top');
+        localStorage.removeItem('matrix_scroll_left');
+        localStorage.removeItem('matrix_window_scrollY');
+    } catch(e) {}
+});
+</script>
+{% endblock %}

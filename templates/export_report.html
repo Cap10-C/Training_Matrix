@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skill & Training Matrix — Executive Presentation Report</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .page-break { page-break-before: always; }
+            .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+            .shadow-sm { box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+    <!-- Sticky Action Toolbar (Hidden when printing/exporting PDF) -->
+    <div class="no-print sticky top-0 z-50 bg-slate-900 text-white px-6 py-3 shadow-md flex flex-wrap justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <a href="{{ url_for('analytics') }}" class="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs font-semibold">
+                ← Back to Analytics
+            </a>
+            <span class="text-sm font-bold text-indigo-300">Executive Presentation Report Preview</span>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="text-xs text-slate-300 hidden md:inline">Tip: Enable "Background graphics" in Print dialog for colored badges & charts</span>
+            <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold shadow cursor-pointer">
+                Print / Save as PDF
+            </button>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto p-6 space-y-8">
+
+        <!-- REPORT HEADER -->
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">Organizational Capability & Readiness Review</div>
+                <h1 class="text-2xl font-extrabold text-slate-900 mt-1">Skill & Training Matrix — Complete Report</h1>
+                <p class="text-xs text-slate-500 mt-1">Generated on {{ generated_at }} • Confidential Management Summary</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                <div class="bg-slate-50 border rounded-lg px-4 py-2">
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Tracked Techs</div>
+                    <div class="text-xl font-extrabold text-slate-900">{{ total_techs }}</div>
+                </div>
+                <div class="bg-slate-50 border rounded-lg px-4 py-2">
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Active Topics</div>
+                    <div class="text-xl font-extrabold text-slate-900">{{ total_topics }}</div>
+                </div>
+                <div class="bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-2">
+                    <div class="text-[10px] uppercase font-bold text-indigo-500">Org Avg Score</div>
+                    <div class="text-xl font-extrabold text-indigo-700">{{ org_avg_score }} / 4.0</div>
+                </div>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-2">
+                    <div class="text-[10px] uppercase font-bold text-emerald-600">Target Readiness</div>
+                    <div class="text-xl font-extrabold text-emerald-700">{{ org_readiness }}%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 1: ORGANIZATION PROGRESS CHART -->
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm avoid-break">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">1. Organization-Wide Competency & Readiness Trend</h2>
+            <p class="text-xs text-slate-500 mb-4">Historical progression of average competency score (0–4 scale) and percentage of skills meeting target.</p>
+            {% if org_snapshots %}
+            <div class="h-64 w-full"><canvas id="orgTrendChart"></canvas></div>
+            {% else %}
+            <p class="text-xs text-slate-400 py-8 text-center">No historical snapshots recorded yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- SECTION 2: TEAM PROGRESS CHARTS & FOCUS TOPICS -->
+        <div class="space-y-6 page-break">
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-900">2. Department Progress & Priority Focus Areas</h2>
+                <p class="text-xs text-slate-500">Team-level trend trajectory and top skill gaps requiring training focus.</p>
+            </div>
+
+            {% for team in team_reports %}
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm avoid-break space-y-5">
+                <div class="flex flex-wrap justify-between items-center border-b pb-3 gap-2">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">{{ team.department }} Department</h3>
+                        <p class="text-xs text-slate-500">{{ team.tech_count }} Active Technicians</p>
+                    </div>
+                    <div class="flex gap-4 text-xs">
+                        <div class="bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg">
+                            <span class="text-slate-500">Team Avg Score:</span>
+                            <span class="font-bold text-indigo-700">{{ team.avg_score }} / 4.0</span>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
+                            <span class="text-slate-500">Team Readiness:</span>
+                            <span class="font-bold text-emerald-700">{{ team.readiness_pct }}%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                    <!-- Team Chart -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">{{ team.department }} Historical Progress</h4>
+                        {% if team.snapshots %}
+                        <div class="h-56 w-full"><canvas id="teamChart_{{ loop.index }}"></canvas></div>
+                        {% else %}
+                        <p class="text-xs text-slate-400 py-10 text-center bg-slate-50 rounded">No snapshots available for {{ team.department }}.</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Team Focus Topics -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase text-rose-600 mb-2">Top Training Focus Topics ({{ team.department }})</h4>
+                        {% if team.focus_topics %}
+                        <table class="w-full text-left text-[11px] border-collapse border">
+                            <thead class="bg-slate-100 border-b">
+                                <tr>
+                                    <th class="p-1.5">Topic</th>
+                                    <th class="p-1.5">Category</th>
+                                    <th class="p-1.5 text-center">Avg / Target</th>
+                                    <th class="p-1.5 text-center">Techs Below</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                {% for ft in team.focus_topics[:8] %}
+                                <tr>
+                                    <td class="p-1.5 font-semibold text-slate-800">{{ ft.name }}</td>
+                                    <td class="p-1.5 text-slate-500">{{ ft.tab_group }}</td>
+                                    <td class="p-1.5 text-center font-mono">{{ ft.avg_score }} / {{ ft.avg_target }}</td>
+                                    <td class="p-1.5 text-center font-bold text-rose-600">{{ ft.below_count }} / {{ team.tech_count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        {% else %}
+                        <p class="text-xs text-emerald-600 bg-emerald-50 border border-emerald-200 p-4 rounded">All topics meet target levels!</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- SECTION 3: INDIVIDUAL TECHNICIAN PROGRESS CHARTS -->
+        <div class="space-y-4 page-break">
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-900">3. Individual Technician Progress Profiles</h2>
+                <p class="text-xs text-slate-500">Longitudinal skill growth and current gap summary for every tracked technician.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for tech in tech_reports %}
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm avoid-break">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">{{ tech.name }} <span class="font-mono text-xs text-indigo-600">({{ tech.user_code }})</span></div>
+                            <div class="text-[11px] text-slate-500">{{ tech.department }} • {{ tech.role }}</div>
+                        </div>
+                        <div class="text-right text-[11px]">
+                            <div class="font-bold text-slate-800">Avg: {{ tech.avg_score }} | Ready: {{ tech.readiness_pct }}%</div>
+                            <div class="{% if tech.gap_count > 0 %}text-rose-600 font-semibold{% else %}text-emerald-600 font-semibold{% endif %}">
+                                {{ tech.gap_count }} Active Gaps
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if tech.snapshots %}
+                    <div class="h-40 w-full mb-2"><canvas id="techChart_{{ tech.id }}"></canvas></div>
+                    {% else %}
+                    <div class="h-24 flex items-center justify-center bg-slate-50 rounded text-[11px] text-slate-400 mb-2">No historical snapshots</div>
+                    {% endif %}
+
+                    {% if tech.top_gaps %}
+                    <div class="text-[10px] text-slate-600 bg-rose-50/60 border border-rose-100 rounded px-2.5 py-1.5">
+                        <span class="font-bold text-rose-700">Focus Areas:</span> {{ tech.top_gaps | join(', ') }}
+                    </div>
+                    {% else %}
+                    <div class="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded px-2.5 py-1.5 font-semibold">
+                        All assigned topics meet or exceed target levels.
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- SECTION 4: COMPLETE SKILL MATRIX TABLES -->
+        <div class="space-y-6 page-break">
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-900">4. Complete Skill Matrix Breakdown</h2>
+                <p class="text-xs text-slate-500">Current competency score vs. target level (Score / Target) across all active topics.</p>
+            </div>
+
+            {% for sec in matrix_sections %}
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm avoid-break overflow-x-auto">
+                <h3 class="text-sm font-bold text-indigo-700 uppercase tracking-wide mb-2">{{ sec.tab_name }}</h3>
+                <table class="w-full text-left text-[10px] border-collapse border">
+                    <thead class="bg-slate-100 border-b">
+                        <tr>
+                            <th class="p-1.5 border">ID</th>
+                            <th class="p-1.5 border">Sub-Division</th>
+                            <th class="p-1.5 border">Topic Name</th>
+                            {% for u in sec.users %}
+                            <th class="p-1.5 border text-center">{{ u.name }}<br><span class="font-mono text-[9px] text-slate-500">({{ u.user_code }})</span></th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        {% for t in sec.topics %}
+                        <tr>
+                            <td class="p-1.5 border font-mono font-bold text-slate-600">{{ t.topic_code }}</td>
+                            <td class="p-1.5 border text-slate-500">{{ t.sub_division or 'General' }}</td>
+                            <td class="p-1.5 border font-semibold text-slate-800">{{ t.name }}</td>
+                            {% for u in sec.users %}
+                                {% set sc = scores.get((u.id, t.id), 0) %}
+                                {% set tg = targets.get((u.id, t.id), 3) %}
+                                <td class="p-1.5 border text-center font-mono font-bold {% if sc >= tg %}bg-emerald-50 text-emerald-700{% elif sc > 0 %}bg-amber-50 text-amber-700{% else %}bg-slate-50 text-slate-400{% endif %}">
+                                    {{ sc }}/{{ tg }}
+                                </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+
+    </div>
+
+    <script>
+        Chart.defaults.animation = false; // Instant render for immediate print/screenshots
+
+        function buildDualChart(canvasId, snapData, primaryColor) {
+            const el = document.getElementById(canvasId);
+            if (!el || !snapData || snapData.length === 0) return;
+            new Chart(el, {
+                type: 'line',
+                data: {
+                    labels: snapData.map(s => s.snapshot_label.split(' ')[0]),
+                    datasets: [
+                        {
+                            label: 'Avg Score (0-4)',
+                            data: snapData.map(s => s.avg_score),
+                            borderColor: primaryColor,
+                            backgroundColor: primaryColor + '20',
+                            yAxisID: 'y',
+                            tension: 0.3,
+                            fill: true
+                        },
+                        {
+                            label: 'Readiness %',
+                            data: snapData.map(s => s.readiness_pct),
+                            borderColor: '#10b981',
+                            borderDash: [4, 4],
+                            yAxisID: 'y1',
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } },
+                    scales: {
+                        y: { min: 0, max: 4, position: 'left', ticks: { font: { size: 9 } } },
+                        y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, ticks: { font: { size: 9 } } },
+                        x: { ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+
+        buildDualChart('orgTrendChart', {{ org_snapshots | tojson }}, '#4f46e5');
+
+        {% for team in team_reports %}
+        buildDualChart('teamChart_{{ loop.index }}', {{ team.snapshots | tojson }}, '#0284c7');
+        {% endfor %}
+
+        {% for tech in tech_reports %}
+        buildDualChart('techChart_{{ tech.id }}', {{ tech.snapshots | tojson }}, '#6366f1');
+        {% endfor %}
+    </script>
+</body>
+</html>

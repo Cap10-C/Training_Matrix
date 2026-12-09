@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-900">Target Management & Overrides</h1>
+    <p class="text-sm text-slate-500">Configure category templates, role targets, individual topic targets, and user-specific overrides.</p>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">1. Bulk Apply by Category Tab</h2>
+        <form method="POST" class="space-y-3">
+            <input type="hidden" name="action" value="bulk_category">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Category Tab</label>
+                <select name="tab_group" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for t in tabs %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Target Competency Level</label>
+                <select name="target_level" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for k, v in scale.items() %}<option value="{{ k }}" {% if k==3 %}selected{% endif %}>{{ k }} - {{ v.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-indigo-500">Apply Category Target</button>
+        </form>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">2. Bulk Apply by Role & Category</h2>
+        <form method="POST" class="space-y-3">
+            <input type="hidden" name="action" value="bulk_role">
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">Role</label>
+                    <select name="role_name" class="w-full border rounded px-3 py-2 text-sm">
+                        {% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">Category Tab</label>
+                    <select name="tab_group" class="w-full border rounded px-3 py-2 text-sm">
+                        {% for t in tabs %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Target Level</label>
+                <select name="target_level" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for k, v in scale.items() %}<option value="{{ k }}" {% if k==3 %}selected{% endif %}>{{ k }} - {{ v.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-indigo-500">Apply Role Target</button>
+        </form>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">3. Single Topic Default Target</h2>
+        <form method="POST" class="space-y-3">
+            <input type="hidden" name="action" value="single_topic">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Topic</label>
+                <select name="topic_id" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for t in topics %}<option value="{{ t.id }}">[{{ t.tab_group }}] {{ t.topic_code }} - {{ t.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Target Level</label>
+                <select name="target_level" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for k, v in scale.items() %}<option value="{{ k }}" {% if k==3 %}selected{% endif %}>{{ k }} - {{ v.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="bg-slate-800 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-slate-700">Set Topic Default</button>
+        </form>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">4. User-Specific Override (Highest Precedence)</h2>
+        <form method="POST" class="space-y-3">
+            <input type="hidden" name="action" value="user_override">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Technician / Matrix User</label>
+                <select name="user_id" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for u in users %}<option value="{{ u.id }}">{{ u.user_code }} - {{ u.name }} ({{ u.department }})</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Topic</label>
+                <select name="topic_id" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for t in topics %}<option value="{{ t.id }}">[{{ t.tab_group }}] {{ t.topic_code }} - {{ t.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Override Target Level</label>
+                <select name="target_level" class="w-full border rounded px-3 py-2 text-sm">
+                    {% for k, v in scale.items() %}<option value="{{ k }}" {% if k==3 %}selected{% endif %}>{{ k }} - {{ v.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="bg-amber-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-amber-500">Save User Override</button>
+        </form>
+    </div>
+</div>
+
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+    <h2 class="font-bold text-slate-800 mb-3">Active Target Rules & User Overrides</h2>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+            <thead>
+                <tr class="bg-slate-100 border-b">
+                    <th class="p-2.5">Rule Type</th>
+                    <th class="p-2.5">Scope / User ID</th>
+                    <th class="p-2.5">Topic</th>
+                    <th class="p-2.5">Target Level</th>
+                    <th class="p-2.5 text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                {% for o in overrides %}
+                <tr>
+                    <td class="p-2.5 font-semibold uppercase">{{ o.scope_type }}</td>
+                    <td class="p-2.5">{{ o.scope_value }}</td>
+                    <td class="p-2.5">{{ o.topic_code }} - {{ o.topic_name }}</td>
+                    <td class="p-2.5 font-bold text-indigo-600">Level {{ o.target_level }}</td>
+                    <td class="p-2.5 text-right">
+                        <form method="POST" class="inline">
+                            <input type="hidden" name="action" value="delete_override">
+                            <input type="hidden" name="override_id" value="{{ o.id }}">
+                            <button type="submit" class="text-rose-600 hover:underline">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="p-4 text-center text-slate-400">Using global default target (Level 3) across topics.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,5 @@
+python populate_demo_data.py
+
+python clean_for_live.py
+
+python sanitize_for_github.py

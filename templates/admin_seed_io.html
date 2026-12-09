@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-6 flex justify-between items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">Admin Database & Seed CSV Management</h1>
+        <p class="text-sm text-slate-500">Restricted Administrator Window: Export database to <code>seed_data.csv</code>, import seed files, or download a full SQLite backup.</p>
+    </div>
+    <a href="{{ url_for('admin_panel') }}" class="text-xs text-indigo-600 font-semibold hover:underline">← Back to Admin Panel</a>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+            <span class="text-xs font-bold uppercase text-emerald-600">Export</span>
+            <h2 class="text-lg font-bold text-slate-900 mt-1">Export Database to seed_data.csv</h2>
+            <p class="text-xs text-slate-500 mt-2">Generates a clean CSV file structured identically to <code>seed_data.csv</code> containing all current users, matrix inclusion flags, topics, categories, and competency scale definitions.</p>
+        </div>
+        <a href="{{ url_for('admin_export_seed_csv') }}" class="mt-6 block text-center bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg text-sm">
+            Download seed_data.csv
+        </a>
+    </div>
+
+    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+            <span class="text-xs font-bold uppercase text-indigo-600">Import</span>
+            <h2 class="text-lg font-bold text-slate-900 mt-1">Import seed_data.csv to Database</h2>
+            <p class="text-xs text-slate-500 mt-2">Upload a formatted <code>seed_data.csv</code> file to update or add users and topics into SQLite.</p>
+            <form method="POST" enctype="multipart/form-data" class="mt-4 space-y-3">
+                <input type="file" name="seed_file" accept=".csv" required class="w-full text-xs border rounded p-2">
+                <select name="import_mode" class="w-full border rounded px-3 py-2 text-xs">
+                    <option value="merge">Merge / Upsert (Keep existing skill scores & history)</option>
+                    <option value="replace">Full Replace (Wipe users/topics/scores and reload fresh)</option>
+                </select>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg text-sm">
+                    Upload & Import CSV
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+            <span class="text-xs font-bold uppercase text-amber-600">Disaster Recovery</span>
+            <h2 class="text-lg font-bold text-slate-900 mt-1">Download SQLite Database (.db)</h2>
+            <p class="text-xs text-slate-500 mt-2">Downloads the complete binary SQLite database file including all scores, audit trails, overrides, and historical snapshots.</p>
+        </div>
+        <a href="{{ url_for('admin_backup_db') }}" class="mt-6 block text-center bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2.5 rounded-lg text-sm">
+            Download .db Backup
+        </a>
+    </div>
+</div>
+{% endblock %}

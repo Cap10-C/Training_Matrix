@@ -1,0 +1,7 @@
+winget install Python.Python.3.14
+
+pip install flask filelock werkzeug
+
+Flask==3.0.3
+pandas==2.2.2
+Werkzeug==3.0.3

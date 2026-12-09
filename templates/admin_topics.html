@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">Training Topics Management</h1>
+        <p class="text-sm text-slate-500">Create new training topics, assign sub-divisions, edit existing topics, and toggle active status.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{{ url_for('admin_panel') }}" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">
+            ← Users Admin
+        </a>
+        <a href="{{ url_for('admin_seed_io') }}" class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">
+            Seed CSV Import / Export
+        </a>
+    </div>
+</div>
+
+<datalist id="subdivisions_list">
+    {% for sd in sub_divisions %}
+    <option value="{{ sd }}">
+    {% endfor %}
+</datalist>
+
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-8">
+    <h2 class="font-bold text-slate-800 mb-3">Add New Training Topic (Auto ID: <span class="text-indigo-600">{{ next_topic_code }}</span>)</h2>
+    <form action="{{ url_for('admin_topic_action') }}" method="POST" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+        <input type="hidden" name="action" value="add_topic">
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Topic ID (Auto)</label>
+            <input type="text" name="topic_code" value="{{ next_topic_code }}" readonly class="w-full border rounded px-3 py-2 text-sm bg-slate-100 font-mono font-bold text-slate-700">
+        </div>
+        <div class="md:col-span-2">
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Topic Name *</label>
+            <input type="text" name="name" placeholder="Enter new skill or training topic name" required class="w-full border rounded px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Category</label>
+            <select name="category" class="w-full border rounded px-3 py-2 text-sm">
+                <option value="Common">Common</option>
+                <option value="Controls">Controls</option>
+                <option value="Mechanical">Mechanical</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Level Tier</label>
+            <select name="level_tier" class="w-full border rounded px-3 py-2 text-sm">
+                <option value="Level 1">Level 1</option>
+                <option value="Level 2">Level 2</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Sub-Division *</label>
+            <input type="text" name="sub_division" list="subdivisions_list" placeholder="Select or type new..." required class="w-full border rounded px-3 py-2 text-sm">
+        </div>
+        <div class="md:col-span-6">
+            <button type="submit" class="w-full md:w-auto px-6 bg-indigo-600 text-white py-2 rounded text-sm font-semibold hover:bg-indigo-500">Add Topic to Matrix</button>
+        </div>
+    </form>
+</div>
+
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-8">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <div>
+            <h2 class="font-bold text-slate-800">All Training Topics (<span id="visibleTopicCount">{{ topics|length }}</span> / {{ topics|length }} Shown)</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="filterTopicCategory" onchange="filterTopicsTable()" class="border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 font-medium">
+                <option value="ALL">Category: All</option>
+                <option value="Common">Common</option>
+                <option value="Controls">Controls</option>
+                <option value="Mechanical">Mechanical</option>
+            </select>
+            <select id="filterTopicTier" onchange="filterTopicsTable()" class="border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 font-medium">
+                <option value="ALL">Tier: All</option>
+                <option value="Level 1">Level 1</option>
+                <option value="Level 2">Level 2</option>
+            </select>
+            <select id="filterTopicSubDiv" onchange="filterTopicsTable()" class="border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 font-medium max-w-[200px]">
+                <option value="ALL">Sub-Division: All</option>
+                {% for sd in sub_divisions %}
+                <option value="{{ sd }}">{{ sd }}</option>
+                {% endfor %}
+            </select>
+            <select id="filterTopicStatus" onchange="filterTopicsTable()" class="border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 font-medium">
+                <option value="ALL">Status: All</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+            </select>
+            <input type="text" id="topicSearchInput" onkeyup="filterTopicsTable()" placeholder="Search ID or name..." class="border rounded-lg px-3 py-1.5 text-xs w-52 bg-slate-50">
+            <button type="button" onclick="resetTopicFilters()" class="text-xs text-indigo-600 hover:underline px-1 font-medium">Reset</button>
+        </div>
+    </div>
+    <div class="overflow-x-auto max-h-[640px]">
+        <table id="topicsAdminTable" class="w-full text-left text-xs border-collapse">
+            <thead class="sticky top-0 bg-slate-100 z-10 border-b">
+                <tr>
+                    <th class="p-2.5">Topic ID</th>
+                    <th class="p-2.5">Topic Name</th>
+                    <th class="p-2.5">Category & Tier</th>
+                    <th class="p-2.5">Sub-Division</th>
+                    <th class="p-2.5 text-center">Status</th>
+                    <th class="p-2.5 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                {% for t in topics %}
+                {% set sd_val = t.sub_division or 'General' %}
+                {% set status_val = 'Active' if t.active else 'Inactive' %}
+                <tr class="hover:bg-slate-50 topic-admin-row"
+                    data-category="{{ t.category }}"
+                    data-tier="{{ t.level_tier }}"
+                    data-subdiv="{{ sd_val }}"
+                    data-status="{{ status_val }}"
+                    data-search="{{ (t.topic_code ~ ' ' ~ t.name ~ ' ' ~ sd_val)|lower }}">
+                    <td class="p-2.5 font-mono font-bold text-slate-700">{{ t.topic_code }}</td>
+                    <td class="p-2.5 font-semibold text-slate-900">{{ t.name }}</td>
+                    <td class="p-2.5 text-slate-600">{{ t.category }} • {{ t.level_tier }} <span class="text-[10px] text-slate-400">({{ t.tab_group }})</span></td>
+                    <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-medium">{{ sd_val }}</span></td>
+                    <td class="p-2.5 text-center">
+                        <span class="px-2 py-0.5 rounded font-semibold text-[11px] {% if t.active %}bg-emerald-100 text-emerald-800{% else %}bg-slate-200 text-slate-600{% endif %}">
+                            {{ status_val }}
+                        </span>
+                    </td>
+                    <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+                        <button type="button"
+                            data-id="{{ t.id }}"
+                            data-code="{{ t.topic_code }}"
+                            data-name="{{ t.name }}"
+                            data-category="{{ t.category }}"
+                            data-tier="{{ t.level_tier }}"
+                            data-subdiv="{{ sd_val }}"
+                            onclick="openEditTopicModalFromBtn(this)"
+                            class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer">
+                            Edit
+                        </button>
+                        <form action="{{ url_for('admin_topic_action') }}" method="POST" class="inline">
+                            <input type="hidden" name="action" value="toggle_topic">
+                            <input type="hidden" name="topic_id" value="{{ t.id }}">
+                            <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded text-xs cursor-pointer">
+                                {{ 'Deactivate' if t.active else 'Activate' }}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Edit Topic Modal -->
+<div id="editTopicModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6">
+        <h3 class="text-lg font-bold text-slate-900">Edit Training Topic</h3>
+        <p id="editTopicSubtitle" class="text-xs text-slate-500 mt-0.5 mb-4"></p>
+
+        <form action="{{ url_for('admin_topic_action') }}" method="POST" class="space-y-4">
+            <input type="hidden" name="action" value="edit_topic">
+            <input type="hidden" name="topic_id" id="editTopicId">
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Topic Name *</label>
+                <input type="text" name="name" id="editTopicName" required class="w-full border rounded-lg px-3 py-2 text-sm">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Category</label>
+                    <select name="category" id="editTopicCategory" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="Common">Common</option>
+                        <option value="Controls">Controls</option>
+                        <option value="Mechanical">Mechanical</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Level Tier</label>
+                    <select name="level_tier" id="editTopicLevel" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="Level 1">Level 1</option>
+                        <option value="Level 2">Level 2</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Sub-Division (Select Existing or Type New) *</label>
+                <input type="text" name="sub_division" id="editTopicSubDiv" list="subdivisions_list" required class="w-full border rounded-lg px-3 py-2 text-sm">
+                <p class="text-[11px] text-slate-400 mt-1">Choose an existing sub-division from the dropdown or enter a new name to create a new sub-division group.</p>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeEditTopicModal()" class="px-4 py-2 text-sm rounded-lg border">Cancel</button>
+                <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openEditTopicModalFromBtn(btn) {
+    const d = btn.dataset;
+    document.getElementById('editTopicId').value = d.id;
+    document.getElementById('editTopicSubtitle').innerText = 'Editing ' + d.code;
+    document.getElementById('editTopicName').value = d.name;
+    document.getElementById('editTopicCategory').value = d.category;
+    document.getElementById('editTopicLevel').value = d.tier;
+    document.getElementById('editTopicSubDiv').value = d.subdiv;
+    document.getElementById('editTopicModal').classList.remove('hidden');
+}
+function closeEditTopicModal() {
+    document.getElementById('editTopicModal').classList.add('hidden');
+}
+function filterTopicsTable() {
+    const cat = document.getElementById('filterTopicCategory').value;
+    const tier = document.getElementById('filterTopicTier').value;
+    const subDiv = document.getElementById('filterTopicSubDiv').value;
+    const status = document.getElementById('filterTopicStatus').value;
+    const q = document.getElementById('topicSearchInput').value.toLowerCase().trim();
+
+    const rows = document.querySelectorAll('#topicsAdminTable tbody tr.topic-admin-row');
+    let visibleCount = 0;
+    rows.forEach(r => {
+        const matchCat = (cat === 'ALL' || r.dataset.category === cat);
+        const matchTier = (tier === 'ALL' || r.dataset.tier === tier);
+        const matchSub = (subDiv === 'ALL' || r.dataset.subdiv === subDiv);
+        const matchStatus = (status === 'ALL' || r.dataset.status === status);
+        const matchSearch = (!q || r.dataset.search.includes(q));
+
+        const show = matchCat && matchTier && matchSub && matchStatus && matchSearch;
+        r.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+    });
+    document.getElementById('visibleTopicCount').innerText = visibleCount;
+}
+function resetTopicFilters() {
+    document.getElementById('filterTopicCategory').value = 'ALL';
+    document.getElementById('filterTopicTier').value = 'ALL';
+    document.getElementById('filterTopicSubDiv').value = 'ALL';
+    document.getElementById('filterTopicStatus').value = 'ALL';
+    document.getElementById('topicSearchInput').value = '';
+    filterTopicsTable();
+}
+</script>
+{% endblock %}

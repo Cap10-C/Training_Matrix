@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">Heat Map, Gap Ranking & Readiness Analytics</h1>
+        <p class="text-sm text-slate-500">Sub-divisions start <strong>collapsed</strong> showing aggregate sub-division heat maps. Click any sub-division row to expand and view item-by-item analytics.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        {% if session.get('role') != 'Technician' %}
+        <form method="GET" action="{{ url_for('analytics') }}" class="flex items-center gap-1">
+            <input type="hidden" name="tab" value="{{ current_tab }}">
+            <select name="dept" onchange="this.form.submit()" class="border rounded-lg px-3 py-1.5 text-xs bg-white font-medium">
+                <option value="ALL" {% if dept_filter == 'ALL' %}selected{% endif %}>Team Trend: All Teams (Overall)</option>
+                {% for d in departments %}
+                <option value="{{ d }}" {% if dept_filter == d %}selected{% endif %}>Team Trend: {{ d }} Team</option>
+                {% endfor %}
+            </select>
+        </form>
+        {% endif %}
+
+        <button type="button" onclick="toggleAllAnalGroups(true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold">
+            Expand All
+        </button>
+        <button type="button" onclick="toggleAllAnalGroups(false)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold">
+            Collapse All
+        </button>
+        {% if session.get('role') != 'Technician' %}
+        <a href="{{ url_for('export_report') }}" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1">
+            📊 Presentation Report
+        </a>
+        {% endif %}
+        {% if session.get('role') in ['Supervisor', 'Admin'] %}
+        <form action="{{ url_for('take_snapshot') }}" method="POST" class="flex flex-wrap items-center gap-2">
+            <input type="text" name="snapshot_label" value="{{ next_snapshot_label }}" readonly
+                   class="border rounded-lg px-2.5 py-1.5 text-xs bg-slate-100 font-mono font-bold text-slate-700 w-44"
+                   title="Auto-generated unique Snapshot ID">
+            <input type="text" name="snapshot_note" placeholder="Optional note (e.g. Q4 Audit)"
+                   class="border rounded-lg px-2.5 py-1.5 text-xs bg-white w-44">
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+                Record Snapshot
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-6">
+    <h2 class="font-bold text-slate-800 mb-2">5-Year Readiness & Competency Trend (Historical Snapshots)</h2>
+    {% if snapshots %}
+    <div class="h-64"><canvas id="trendChart"></canvas></div>
+    {% else %}
+    <p class="text-xs text-slate-500 py-6 text-center">No snapshots recorded yet. Supervisors/Admins can record snapshots above to start historical trend tracking.</p>
+    {% endif %}
+</div>
+
+<div class="flex flex-wrap gap-1 border-b border-slate-200 mb-4">
+    {% for t in tabs %}
+    <a href="{{ url_for('analytics', tab=t) }}"
+       class="px-4 py-2 text-sm font-semibold rounded-t-lg border-t border-x
+       {% if current_tab == t %}bg-white text-indigo-600 border-slate-200 -mb-px{% else %}bg-slate-100 text-slate-600 border-transparent{% endif %}">
+        {{ t }}
+    </a>
+    {% endfor %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">Grouped Heat Map & Resource Readiness ({{ current_tab }})</h2>
+        <div class="overflow-x-auto max-h-[600px]">
+            <table class="w-full text-left text-xs border-collapse">
+                <thead class="sticky top-0 bg-slate-100 z-20 border-b">
+                    <tr>
+                        <th class="p-2.5">Sub-Division / Topic Item</th>
+                        <th class="p-2.5 text-center">Avg Score / Target</th>
+                        <th class="p-2.5 text-center">Qualified (Lvl 3+)</th>
+                        <th class="p-2.5 text-center">Trainers (Lvl 4)</th>
+                        <th class="p-2.5 text-center">Heat Band</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y">
+                    {% for grp in subdivision_analytics_groups %}
+                    <!-- Sub-Division Summary Heat Map Row -->
+                    <tr onclick="toggleAnalGroup('{{ grp.group_id }}')" class="bg-slate-100/90 hover:bg-indigo-50/70 cursor-pointer select-none transition border-t-2 border-slate-300">
+                        <td class="p-3">
+                            <div class="flex items-center gap-2">
+                                <span id="icon_{{ grp.group_id }}" class="inline-block w-4 text-center font-bold text-indigo-600">▶</span>
+                                <div>
+                                    <div class="font-extrabold text-slate-900 text-xs uppercase tracking-wide">{{ grp.name }}</div>
+                                    <div class="text-[10px] text-slate-500">{{ grp.topic_count }} topics • Click to expand item breakdown</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="p-3 text-center font-bold">{{ grp.avg_score }} / {{ grp.avg_target }}</td>
+                        <td class="p-3 text-center">{{ grp.qualified }} / {{ total_users * grp.topic_count }}</td>
+                        <td class="p-3 text-center font-semibold text-indigo-600">{{ grp.experts }}</td>
+                        <td class="p-3 text-center">
+                            {% if grp.band == 'green' %}
+                            <span class="px-2.5 py-1 rounded-full font-bold bg-emerald-100 text-emerald-800">Strong (Green)</span>
+                            {% elif grp.band == 'yellow' %}
+                            <span class="px-2.5 py-1 rounded-full font-bold bg-amber-100 text-amber-800">Moderate (Yellow)</span>
+                            {% else %}
+                            <span class="px-2.5 py-1 rounded-full font-bold bg-rose-100 text-rose-800">Priority Gap (Red)</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                    <!-- Itemized Topic Rows (Hidden/Collapsed by default) -->
+                    {% for item in grp.topics_list %}
+                    <tr class="anal-row-{{ grp.group_id }} hidden hover:bg-slate-50 bg-white">
+                        <td class="p-2.5 pl-8">
+                            <div class="font-semibold text-slate-900">{{ item.name }}</div>
+                            <div class="text-[10px] text-slate-400">{{ item.topic_code }} • {{ grp.name }}</div>
+                        </td>
+                        <td class="p-2.5 text-center font-bold">{{ item.avg_score }} / {{ item.avg_target }}</td>
+                        <td class="p-2.5 text-center">{{ item.qualified }} / {{ total_users }}</td>
+                        <td class="p-2.5 text-center font-semibold text-indigo-600">{{ item.experts }}</td>
+                        <td class="p-2.5 text-center">
+                            {% if item.band == 'green' %}
+                            <span class="px-2 py-0.5 rounded font-medium bg-emerald-50 text-emerald-700">Strong</span>
+                            {% elif item.band == 'yellow' %}
+                            <span class="px-2 py-0.5 rounded font-medium bg-amber-50 text-amber-700">Moderate</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded font-medium bg-rose-50 text-rose-700">Gap</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr><td colspan="5" class="p-6 text-center text-slate-400">No active topics in this category.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800 mb-3">Top 25 Overall Training Gaps</h2>
+        <div class="space-y-2.5 max-h-[600px] overflow-y-auto">
+            {% for g in global_gaps %}
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-xs">
+                <div class="flex justify-between font-bold text-slate-900">
+                    <span>{{ g.name }}</span>
+                    <span class="text-rose-600">Gap: {{ g.gap_sum }}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">{{ g.tab_group }}{% if session.get('role') != 'Technician' %} • {{ g.below_count }} users below target{% endif %}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+const ANAL_GROUP_IDS = [{% for grp in subdivision_analytics_groups %}'{{ grp.group_id }}',{% endfor %}];
+function toggleAnalGroup(groupId, forceState = null) {
+    const rows = document.querySelectorAll('.anal-row-' + groupId);
+    const icon = document.getElementById('icon_' + groupId);
+    if (!rows.length) return;
+    const currentlyHidden = rows[0].classList.contains('hidden');
+    const shouldExpand = forceState !== null ? forceState : currentlyHidden;
+    rows.forEach(r => r.classList.toggle('hidden', !shouldExpand));
+    if (icon) icon.innerText = shouldExpand ? '▼' : '▶';
+}
+function toggleAllAnalGroups(expand) {
+    ANAL_GROUP_IDS.forEach(gid => toggleAnalGroup(gid, expand));
+}
+</script>
+
+{% if snapshots %}
+<script>
+const snapData = {{ snapshots | tojson }};
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: snapData.map(s => s.snapshot_label),
+        datasets: [
+            {
+                label: 'Readiness % (Meeting Target)',
+                data: snapData.map(s => s.readiness_pct),
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                yAxisID: 'y1',
+                tension: 0.3,
+                fill: true
+            },
+            {
+                label: 'Average Competency Score (0-4)',
+                data: snapData.map(s => s.avg_score),
+                borderColor: '#10b981',
+                yAxisID: 'y',
+                tension: 0.3
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { min: 0, max: 4, position: 'left', title: { display: true, text: 'Avg Score' } },
+            y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Readiness %' } }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}
