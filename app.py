@@ -737,12 +737,34 @@ def admin_panel():
 def admin_topics():
     conn = get_db()
     topics = conn.execute("SELECT * FROM topics ORDER BY id").fetchall()
-    sub_divisions = sorted(list({t["sub_division"] for t in topics if t["sub_division"]}))
+    target_rows = conn.execute(
+        "SELECT topic_id, target_level FROM targets WHERE scope_type = 'default' AND topic_id IS NOT NULL"
+    ).fetchall()
+    default_targets = {r["topic_id"]: r["target_level"] for r in target_rows}
+
+    sub_divisions = sorted(list({(t["sub_division"] or "General").strip() for t in topics}))
+
+    grouped_map = OrderedDict()
+    for t in topics:
+        sd = (t["sub_division"] or "").strip() or "General"
+        grouped_map.setdefault(sd, []).append(t)
+
+    subdivision_groups = [
+        {
+            "group_id": f"tgrp_{idx}",
+            "name": sd_name,
+            "topics": sd_topics,
+        }
+        for idx, (sd_name, sd_topics) in enumerate(grouped_map.items(), start=1)
+    ]
+
     next_topic_code = get_next_topic_code(conn)
     conn.close()
     return render_template(
         "admin_topics.html",
         topics=topics,
+        subdivision_groups=subdivision_groups,
+        default_targets=default_targets,
         sub_divisions=sub_divisions,
         tabs=ALL_TABS,
         next_topic_code=next_topic_code
@@ -844,14 +866,27 @@ def admin_topic_action():
         lvl = request.form.get("level_tier", "Level 1").strip()
         tab_grp = compute_tab_group(cat, lvl)
         try:
+            def_tgt = max(0, min(4, int(request.form.get("default_target", 3))))
+        except (TypeError, ValueError):
+            def_tgt = 3
+        try:
             cur = conn.execute(
                 "INSERT INTO topics (topic_code, name, category, sub_division, level_tier, tab_group, active) VALUES (?, ?, ?, ?, ?, ?, 1)",
                 (tcode, name, cat, sub, lvl, tab_grp)
             )
-            conn.execute("INSERT INTO targets (scope_type, topic_id, target_level) VALUES ('default', ?, 3)", (cur.lastrowid,))
+            conn.execute("INSERT INTO targets (scope_type, topic_id, target_level) VALUES ('default', ?, ?)", (cur.lastrowid, def_tgt))
             flash(f"Topic {tcode} ('{name}') added to {tab_grp} under '{sub}'.", "success")
         except Exception as e:
             flash(f"Error adding topic: {e}", "error")
+    elif action == "rename_subdivision":
+        old_sub = (request.form.get("old_sub_division") or "").strip()
+        new_sub = (request.form.get("new_sub_division") or "").strip()
+        if old_sub and new_sub and old_sub != new_sub:
+            conn.execute(
+                "UPDATE topics SET sub_division = ? WHERE TRIM(COALESCE(sub_division, 'General')) = ?",
+                (new_sub, old_sub)
+            )
+            flash(f"Renamed sub-division '{old_sub}' to '{new_sub}'.", "success")
     elif action == "edit_topic":
         tid = int(request.form.get("topic_id"))
         name = request.form.get("name", "").strip()
@@ -859,10 +894,22 @@ def admin_topic_action():
         sub = request.form.get("sub_division", "").strip() or "General"
         lvl = request.form.get("level_tier", "Level 1").strip()
         tab_grp = compute_tab_group(cat, lvl)
+        try:
+            def_tgt = max(0, min(4, int(request.form.get("default_target", 3))))
+        except (TypeError, ValueError):
+            def_tgt = 3
         if name:
             conn.execute("UPDATE topics SET name=?, category=?, sub_division=?, level_tier=?, tab_group=? WHERE id=?",
                          (name, cat, sub, lvl, tab_grp, tid))
-            flash(f"Topic updated successfully.", "success")
+            existing_tgt = conn.execute(
+                "SELECT id FROM targets WHERE scope_type = 'default' AND topic_id = ?",
+                (tid,)
+            ).fetchone()
+            if existing_tgt:
+                conn.execute("UPDATE targets SET target_level = ? WHERE id = ?", (def_tgt, existing_tgt["id"]))
+            else:
+                conn.execute("INSERT INTO targets (scope_type, topic_id, target_level) VALUES ('default', ?, ?)", (tid, def_tgt))
+            flash("Topic updated successfully.", "success")
 
     elif action == "toggle_topic":
         tid = int(request.form.get("topic_id"))
